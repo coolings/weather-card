@@ -88,7 +88,13 @@ function hasConfigOrEntityChanged(element, changedProps) {
     return (
       oldHass.states[element._config.entity] !==
         element.hass.states[element._config.entity] ||
-      oldHass.states["sun.sun"] !== element.hass.states["sun.sun"]
+      oldHass.states["sun.sun"] !== element.hass.states["sun.sun"] ||
+      Object.keys(element._config).some(
+        (key) =>
+          /_sensor\d*$/.test(key) &&
+          oldHass.states[element._config[key]] !==
+            element.hass.states[element._config[key]]
+      )
     );
   }
 
@@ -132,7 +138,11 @@ class WeatherCard extends LitElement {
           },
         },
         { name: "number_of_forecasts", default: 5, selector: { number: {} } },
+        { name: "min_temp_sensor", selector: { entity: { domain: "sensor" } } },
+        { name: "max_temp_sensor", selector: { entity: { domain: "sensor" } } },
         { name: "precip_start_sensor", selector: { entity: { domain: "sensor" } } },
+        { name: "precip_start_tomorrow_sensor", selector: { entity: { domain: "sensor" } } },
+        { name: "precip_probability_sensor", selector: { entity: { domain: "sensor" } } },
         { name: "precip_quantity_sensor", selector: { entity: { domain: "sensor" } } },
         { name: "pm10_sensor", selector: { entity: { domain: "sensor" } } },
         { name: "uv_sensor", selector: { entity: { domain: "sensor" } } },
@@ -205,7 +215,7 @@ class WeatherCard extends LitElement {
     if (sensor && this.hass.states[sensor]) {
       return this.hass.states[sensor].state;
     }
-    return attrValue || '-';
+    return attrValue === 0 ? attrValue : attrValue || '-';
   }
 
   // 비 시작 정보가 없거나 센서를 사용할 수 없으면 비가 오지 않는 것으로 처리
@@ -371,8 +381,8 @@ class WeatherCard extends LitElement {
 
       const statusText = this.hass.formatEntityState ? this.hass.formatEntityState(stateObj) : state;
       const currentTemp = attributes.temperature !== undefined ? attributes.temperature : (attributes.apparent_temperature || attributes.TodayFeelTemp || '-');
-      const minTemp = today?.templow !== undefined ? today.templow : (attributes.TodayMinTemp || '-');
-      const maxTemp = today?.temperature !== undefined ? today.temperature : (attributes.TodayMaxTemp || '-');
+      const minTemp = this._getValue(this._config.min_temp_sensor, today?.templow !== undefined ? today.templow : attributes.TodayMinTemp);
+      const maxTemp = this._getValue(this._config.max_temp_sensor, today?.temperature !== undefined ? today.temperature : attributes.TodayMaxTemp);
       const humidity = attributes.humidity !== undefined ? attributes.humidity : '-';
       const rawWindSpeed = attributes.WindSpeed !== undefined ? attributes.WindSpeed : (attributes.wind_speed !== undefined ? attributes.wind_speed : '-');
       const windSpeed = (rawWindSpeed !== '-' && !isNaN(rawWindSpeed)) ? (parseFloat(rawWindSpeed) / 3.6).toFixed(1) : rawWindSpeed;
@@ -440,7 +450,7 @@ class WeatherCard extends LitElement {
     this.numberElements++;
 
     const rainyStart = this._normalizeRainStart(this._getValue(this._config.precip_start_sensor, stateObj.attributes.rainyStart));
-    const rainyStartTmr = this._normalizeRainStart(stateObj.attributes.rainyStartTmr);
+    const rainyStartTmr = this._normalizeRainStart(this._getValue(this._config.precip_start_tomorrow_sensor, stateObj.attributes.rainyStartTmr));
     const isRainToday = rainyStart !== '비안옴';
     const isRainTmr = !isRainToday && rainyStartTmr !== '비안옴';
     const rainText = isRainToday ? rainyStart : (isRainTmr ? rainyStartTmr : null);
@@ -462,7 +472,7 @@ class WeatherCard extends LitElement {
                   <ha-icon icon="${isRainToday ? (this._getValue(this._config.precip_quantity_sensor, stateObj.attributes.precipitation || stateObj.attributes.Rainfall) == 0 ? 'mdi:weather-cloudy' : this._getValue(this._config.precip_quantity_sensor, stateObj.attributes.precipitation || stateObj.attributes.Rainfall) > 0 && this._getValue(this._config.precip_quantity_sensor, stateObj.attributes.precipitation || stateObj.attributes.Rainfall) <= 3 ? 'mdi:weather-rainy' : this._getValue(this._config.precip_quantity_sensor, stateObj.attributes.precipitation || stateObj.attributes.Rainfall) >= 4 ? 'mdi:weather-pouring' : '') : 'mdi:weather-rainy'}" style="color: rgb(224, 161, 49)"></ha-icon>
                   ${isRainToday 
                     ? html`예상 강수량 ${this._getValue(this._config.precip_quantity_sensor, stateObj.attributes.precipitation || stateObj.attributes.Rainfall || stateObj.attributes.rainfall)}㎜`
-                    : html`강수 확률 ${stateObj.attributes.rainPercent}%`
+                    : html`강수 확률 ${this._getValue(this._config.precip_probability_sensor, stateObj.attributes.rainPercent)}%`
                   }
 
                 </li>
