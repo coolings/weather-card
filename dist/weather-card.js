@@ -208,6 +208,11 @@ class WeatherCard extends LitElement {
     return attrValue || '-';
   }
 
+  // 비 시작 정보가 없거나 센서를 사용할 수 없으면 비가 오지 않는 것으로 처리
+  _normalizeRainStart(value) {
+    return !value || ['-', 'unknown', 'unavailable'].includes(value) ? '비안옴' : value;
+  }
+
   _getGrade(type, value) {
     if (value === undefined || value === null || value === '-' || isNaN(value) || value === '') {
       return value;
@@ -434,8 +439,8 @@ class WeatherCard extends LitElement {
 
     this.numberElements++;
 
-    const rainyStart = this._getValue(this._config.precip_start_sensor, stateObj.attributes.rainyStart);
-    const rainyStartTmr = stateObj.attributes.rainyStartTmr || '비안옴';
+    const rainyStart = this._normalizeRainStart(this._getValue(this._config.precip_start_sensor, stateObj.attributes.rainyStart));
+    const rainyStartTmr = this._normalizeRainStart(stateObj.attributes.rainyStartTmr);
     const isRainToday = rainyStart !== '비안옴';
     const isRainTmr = !isRainToday && rainyStartTmr !== '비안옴';
     const rainText = isRainToday ? rainyStart : (isRainTmr ? rainyStartTmr : null);
